@@ -1,0 +1,19 @@
+[project]
+name = "doc-api"
+version = "0.1.0"
+description = "API to get document data from rustpad"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "flask==3.1.2",
+    "gunicorn>=23.0.0",
+]
+
+[dependency-groups]
+dev = ["ruff"]
+
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+lint.select = ["I", "LOG", "TD", "N", "RUF", "NPY"]

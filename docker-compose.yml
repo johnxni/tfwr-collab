@@ -1,0 +1,38 @@
+
+services:
+  volume_init:
+    image: busybox
+    command: chown -R 1000:1000 /data
+    volumes:
+      - rustpad_data:/data
+
+  rustpad:
+    image: johnxni/tfwr-rustpad:latest
+    container_name: rustpad
+    restart: unless-stopped
+    ports:
+      - "3030:3030"
+    environment:
+      SQLITE_URI: "sqlite:///data/rustpad.db"
+    volumes:
+      - rustpad_data:/data
+    depends_on:
+      - volume_init
+
+  doc-api:
+    build: ./doc_api
+    container_name: rustpad-doc-api
+    restart: unless-stopped
+    ports:
+      - "3031:3031"
+    environment:
+      SQLITE_URI: "sqlite:///data/rustpad.db"
+    volumes:
+      - rustpad_data:/data
+    depends_on:
+      - volume_init
+      - rustpad
+
+
+volumes:
+  rustpad_data:
