@@ -91,16 +91,6 @@ _docs_cache: Dict[str, str] = {}
 _cache_lock = __import__("threading").Lock()
 
 
-def _load_all_documents_from_db() -> Dict[str, str]:
-    """Load all documents from the DB and return a mapping id -> text."""
-    conn = get_db_connection()
-    try:
-        cur = conn.execute("SELECT id, text FROM document")
-        return {row["id"]: row["text"] for row in cur.fetchall()}
-    finally:
-        conn.close()
-
-
 def _load_documents_by_ids(ids: List[str]) -> Dict[str, str]:
     """Load documents for the provided list of ids."""
     if not ids:
@@ -108,37 +98,10 @@ def _load_documents_by_ids(ids: List[str]) -> Dict[str, str]:
     placeholders = ",".join(["?"] * len(ids))
     conn = get_db_connection()
     try:
-        cur = conn.execute(
-            f"SELECT id, text FROM document WHERE id IN ({placeholders})", ids
-        )
+        cur = conn.execute(f"SELECT id, text FROM document WHERE id IN ({placeholders})", ids)
         return {row["id"]: row["text"] for row in cur.fetchall()}
     finally:
         conn.close()
-
-
-def _compute_doc_changes(
-    old: Dict[str, str], new: Dict[str, str]
-) -> Dict[str, Optional[str]]:
-    """Compute changed/new/deleted documents between old and new snapshots.
-
-    Return mapping id -> text for changed or new documents. For deleted documents,
-    map id -> None.
-    """
-    changes: Dict[str, Optional[str]] = {}
-    # detect new or changed
-    for doc_id, text in new.items():
-        old_text = old.get(doc_id)
-        if old_text is None:
-            changes[doc_id] = text
-        elif old_text != text:
-            changes[doc_id] = text
-
-    # detect deletions
-    for doc_id in old.keys():
-        if doc_id not in new:
-            changes[doc_id] = None
-
-    return changes
 
 
 @app.route("/openapi.json")
@@ -309,6 +272,7 @@ def get_documents_cached():
         abort(400, description="Missing required 'ids' query parameter")
 
     # Load only requested documents
+    current_subset = {}
     try:
         current_subset = _load_documents_by_ids(ids_list)
     except Exception as e:
@@ -360,9 +324,7 @@ def get_documents():
     placeholders = ",".join(["?"] * len(ids_list))
     conn = get_db_connection()
     try:
-        cur = conn.execute(
-            f"SELECT id, text FROM document WHERE id IN ({placeholders})", ids_list
-        )
+        cur = conn.execute(f"SELECT id, text FROM document WHERE id IN ({placeholders})", ids_list)
         docs = {row["id"]: row["text"] for row in cur.fetchall()}
         return jsonify(docs)
     except Exception as e:
